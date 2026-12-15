@@ -7,12 +7,7 @@ import (
 	"os"
 )
 
-type Check interface {
-	// Generate 生成校验码
-	Generate([]byte) []byte
-}
-
-var MbTable = []uint16{
+var mbTable = []uint16{
 	0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
 	0xC601, 0x06C0, 0x0780, 0xC741, 0x0500, 0xC5C1, 0xC481, 0x0440,
 	0xCC01, 0x0CC0, 0x0D80, 0xCD41, 0x0F00, 0xCFC1, 0xCE81, 0x0E40,
@@ -44,7 +39,39 @@ var MbTable = []uint16{
 	0x8801, 0x48C0, 0x4980, 0x8941, 0x4B00, 0x8BC1, 0x8A81, 0x4A40,
 	0x4E00, 0x8EC1, 0x8F81, 0x4F40, 0x8D01, 0x4DC0, 0x4C80, 0x8C41,
 	0x4400, 0x84C1, 0x8581, 0x4540, 0x8701, 0x47C0, 0x4680, 0x8641,
-	0x8201, 0x42C0, 0x4380, 0x8341, 0x4100, 0x81C1, 0x8081, 0x4040}
+	0x8201, 0x42C0, 0x4380, 0x8341, 0x4100, 0x81C1, 0x8081, 0x4040,
+}
+
+type CRC16 struct {
+	value uint16
+}
+
+func NewCRC16() *CRC16 {
+	return &CRC16{value: 0xffff}
+}
+
+func (c *CRC16) Write(p []byte) (int, error) {
+	for _, v := range p {
+		index := uint8(uint16(v) ^ c.value)
+		c.value >>= 8
+		c.value ^= mbTable[index]
+	}
+	return len(p), nil
+}
+
+func (c *CRC16) Sum16() uint16 {
+	return c.value
+}
+
+func (c *CRC16) Bytes() []byte {
+	return []byte{byte(c.value), byte(c.value >> 8)}
+}
+
+func (c *CRC16) Reset() {
+	c.value = 0xffff
+}
+
+var MbTable = mbTable
 
 func CheckSum(data []byte) []byte {
 	var crc16 uint16
@@ -85,8 +112,7 @@ func MD5Chunck(path string) {
 	// blocksize := int(math.Min(filechunk, float64(filesize-int64(i*filechunk))))
 	buf := make([]byte, filechunk)
 	file.Read(buf)
-	io.WriteString(hash, string(buf)) // append into the hash
+	io.Writer.Write(hash, buf) // append into the hash
 	fmt.Printf("length: %d, block checksum is %x\n", len(buf), hash.Sum(nil))
 	// }
-
 }
